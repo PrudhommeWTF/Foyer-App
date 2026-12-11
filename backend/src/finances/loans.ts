@@ -12,6 +12,7 @@
  * un entier **positif** en centimes. C'est une dette, pas un solde.
  */
 import { Account, LoanTerms } from './types';
+import { parisWall } from '../notify/reminders';
 
 /** Une échéance du tableau d'amortissement. */
 export interface Instalment {
@@ -163,7 +164,7 @@ export function monthsBetween(from: string, to: string): number {
  * s'amortissent pas : un écran ne doit jamais tomber à cause d'une ligne de
  * base douteuse, il doit le dire.
  */
-export function loanView(a: Account, today = new Date().toISOString().slice(0, 10)): LoanView | null {
+export function loanView(a: Account, today = parisWall().slice(0, 10)): LoanView | null {
   if (a.kind !== 'credit' || !a.loan) return null;
   const t = a.loan;
   let anchor: { owed: number; date: string; n: number };

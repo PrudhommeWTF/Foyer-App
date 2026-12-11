@@ -8,6 +8,7 @@
 // seule grandeur comparable entre deux relevés espacés de trois semaines et deux
 // relevés espacés de deux mois, et la seule qui rende une dérive visible.
 import type { Database } from 'better-sqlite3';
+import { parisWall } from '../notify/reminders';
 
 let database: Database;
 export function initEnergy(db: Database): void { database = db; }
@@ -256,7 +257,7 @@ export function summary(contractId: number): EnergySummary {
   const measured = all.filter((p) => p.kwhPerDay !== null);
   const latest = measured.length ? measured[measured.length - 1] : null;
 
-  const from = shiftYear(latest?.to ?? new Date().toISOString().slice(0, 10), -1);
+  const from = shiftYear(latest?.to ?? parisWall().slice(0, 10), -1);
   const inYear = measured.filter((p) => p.from >= from);
   const yearKwh = inYear.length ? inYear.reduce((a, p) => a + (p.kwh || 0), 0) : null;
   const costs = inYear.filter((p) => p.cost !== null);

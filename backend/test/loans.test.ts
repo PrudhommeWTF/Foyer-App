@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import * as loans from '../src/finances/loans';
 import { Account, LoanTerms } from '../src/finances/types';
 
@@ -109,6 +109,15 @@ describe('prêts amortissables', () => {
     assert.equal(y.insurance, 12 * 2500);
     assert.deepEqual(loans.loanView(compte(), '2026-08-20')!.thisYear, y,
       'la vue du prêt porte le même chiffre que le calcul annuel');
+  });
+
+  it('lit « aujourd’hui » à l’heure de Paris, pas en UTC', () => {
+    // 31 août 22 h 30 UTC : déjà le 1er septembre à Paris, l'échéance du 1er est tombée.
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-31T22:30:00Z') });
+    try {
+      const v = loans.loanView(compte({ loan: { ...IMMO, firstOn: '2020-04-01' } }))!;
+      assert.equal(v.paid, loans.monthsBetween('2020-04-01', '2026-09-01') + 1);
+    } finally { mock.timers.reset(); }
   });
 
   it('ne calcule rien pour un compte qui n’est pas un crédit, ou sans termes', () => {

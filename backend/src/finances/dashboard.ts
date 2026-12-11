@@ -8,6 +8,7 @@ import { MonthSummary } from './types';
 import { monthRange, shiftMonth } from './money';
 import { gapsOver } from './import-repo';
 import { availableMonths, listCategories, monthSummary, movesNet } from './repo';
+import { parisWall } from '../notify/reminders';
 
 let database: Database;
 export function initDashboard(db: Database): void { database = db; }
@@ -141,7 +142,7 @@ function topExpenses(from: string, to: string, limit = 8): TopExpense[] {
   `).all(from, to, limit) as TopExpense[];
 }
 
-export function dashboard(month: string, today = new Date().toISOString().slice(0, 10)): Dashboard {
+export function dashboard(month: string, today = parisWall().slice(0, 10)): Dashboard {
   const { from, to } = monthRange(month);
   const points = series(month, today);
 
@@ -192,7 +193,7 @@ export function dashboard(month: string, today = new Date().toISOString().slice(
  * principale compte ses sous-catégories ; une sous-catégorie, elle seule.
  * Virements internes exclus, comme partout.
  */
-export function categoryAverages(today = new Date().toISOString().slice(0, 10)): { months: string[]; averages: Record<number, number> } {
+export function categoryAverages(today = parisWall().slice(0, 10)): { months: string[]; averages: Record<number, number> } {
   const held = new Set(availableMonths());
   const months: string[] = [];
   for (let k = 1; k <= 24 && months.length < 3; k++) {
