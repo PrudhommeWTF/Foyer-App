@@ -9,7 +9,7 @@
 //
 // This module is pure: it decides, it never writes. That keeps it testable
 // without a database and keeps the preview and the replay strictly identical.
-import { normaliseLabel } from './money';
+import { normaliseLabel, parseCents } from './money';
 
 export type MatchMode = 'all' | 'any';
 
@@ -62,8 +62,8 @@ export interface Effect {
 export interface Outcome { ruleId: number; ruleName: string; effect: Effect; }
 
 const numeric = (v: string): number | null => {
-  const n = parseFloat(String(v).replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
+  const c = parseCents(v);
+  return c === null ? null : c / 100;
 };
 const abs = (n: number | null): number | null => (n === null ? null : Math.abs(n));
 

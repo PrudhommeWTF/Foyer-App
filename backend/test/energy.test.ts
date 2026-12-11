@@ -15,6 +15,7 @@ import * as repo from '../src/finances/repo';
 import { initBlobs } from '../src/storage/blobs';
 import * as contracts from '../src/finances/contracts';
 import * as energy from '../src/finances/energy';
+import { measure } from '../src/finances/energy-routes';
 
 const tmpDir = (): string => fsp.mkdtempSync(tmpPath.join(os.tmpdir(), 'foyer-test-'));
 
@@ -179,5 +180,13 @@ describe('synthèse', () => {
     read('2026-01-01', 10000);
     contracts.deleteContract(contractId);
     assert.deepEqual(energy.listReadings(contractId), []);
+  });
+});
+
+describe('saisie d’un index', () => {
+  it('lit les milliers séparés par une espace, et refuse ce qui n’est pas un nombre', () => {
+    assert.equal(measure('10 600', 'index'), 10600);
+    assert.equal(measure('10\u202f600,5', 'index'), 10600.5);
+    assert.throws(() => measure('10 600 kWh', 'index'));
   });
 });
