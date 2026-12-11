@@ -111,6 +111,17 @@ describe('prêts amortissables', () => {
       'la vue du prêt porte le même chiffre que le calcul annuel');
   });
 
+  it('compte dans l’année les échéances d’avant un recalage', () => {
+    const recale = compte({ openingBalance: -10000000, openingDate: '2026-08-05' });
+    const avant = loans.schedule(IMMO).filter((r) => r.date >= '2026-01-01' && r.date <= '2026-08-05');
+    const apres = loans.loanSchedule(recale).filter((r) => r.date.startsWith('2026'));
+    assert.equal(avant.length + apres.length, 12);
+    const y = loans.interestPaidIn(recale, 2026);
+    assert.equal(y.interest, [...avant, ...apres].reduce((s, r) => s + r.interest, 0));
+    assert.equal(y.insurance, 12 * 2500);
+    assert.deepEqual(loans.loanView(recale, '2026-12-20')!.thisYear, y);
+  });
+
   it('ne calcule rien pour un compte qui n’est pas un crédit, ou sans termes', () => {
     assert.equal(loans.loanView(compte({ kind: 'courant' })), null);
     assert.equal(loans.loanView(compte({ loan: null })), null);
