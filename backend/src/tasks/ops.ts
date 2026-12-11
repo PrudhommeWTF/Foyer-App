@@ -15,7 +15,7 @@
 // tester sur les cas tordus (rejeu, ordre inversé, liste supprimée sous les pieds).
 
 import { endKey, keyForMove, startKey } from './ordering';
-import { isSeasonDay, nextOccurrence } from './recurrence';
+import { anchorRec, isSeasonDay, nextOccurrence } from './recurrence';
 
 /**
  * Comment une tâche revient. Deux modes, et c'est le choix de fond du module :
@@ -35,6 +35,8 @@ export interface TaskRec {
   until?: string | null;
   /** La saison, bornes comprises en MM-JJ : la série ne tombe que de `from` à `to` (voir recurrence.ts). */
   season?: { from: string; to: string } | null;
+  /** Jour du mois retenu d'une série mensuelle ou annuelle à date fixe (posé par anchorRec, recurrence.ts). */
+  day?: number;
 }
 /** Le réglage de rappel d'une tâche. Aucun par défaut ; voir notify/reminders.ts pour l'heure qui en découle. */
 export type Remind = 'at' | '1h' | 'eve' | 'morning';
@@ -297,6 +299,7 @@ function readRec(v: unknown): { rec: TaskRec | null } | { reason: string } {
     if (!se || typeof se !== 'object' || !isSeasonDay(se['from']) || !isSeasonDay(se['to'])) return { reason: 'Saison illisible : attendu { from: "MM-JJ", to: "MM-JJ" }.' };
     rec.season = { from: se['from'], to: se['to'] };
   }
+  if (isInt(o['day'], 1, 31)) rec.day = o['day'];
   return { rec };
 }
 
@@ -496,6 +499,8 @@ function assign(t: TaskItem, f: TaskFields): TaskItem {
   if (next.parentId) { next.due = null; delete next.time; delete next.rec; delete next.remind; }
   if (next.time === null || next.time === undefined) delete next.time;
   if (!next.rec) { delete next.rec; }
+  // Le jour du mois retenu suit l'échéance choisie, et survit à celle ramenée en fin de mois.
+  else next.rec = anchorRec(next.rec, next.due, f.due !== undefined && f.due !== t.due);
   // Une série garde son rappel sans échéance : un geste d'entretien jamais
   // noté n'a pas encore de date, et le rappel choisi part dès la première
   // réalisation (fireAt, lui, ne sonne jamais sans date).
