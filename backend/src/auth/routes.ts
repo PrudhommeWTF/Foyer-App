@@ -112,12 +112,15 @@ export function authRouter(): Router {
     for (const m of normMembers) {
       if (m.email && m.password) memberCreds.push({ email: m.email, hash: await hacher(m.password), name: m.name, id: m.id });
     }
+    // Re-checked here: two concurrent /setup both pass the first check during the awaits.
     const adminUser = db.transaction(() => {
+      if (countUsers() > 0) return null;
       const au = createUserWithMember(String(admin.email), adminHash, String(admin.name).trim(), state.members[0].id);
       for (const c of memberCreds) createUserWithMember(c.email, c.hash, c.name, c.id);
       saveHousehold(state);
       return au;
     })();
+    if (!adminUser) { res.status(409).json({ error: 'La configuration a déjà été effectuée' }); return; }
     ouvrirSession(req, res, adminUser, true, 201);
   }));
 
