@@ -231,8 +231,9 @@ function record(key: string, memberId: string, payload: PushPayload, status: Sen
   database.prepare(`INSERT INTO hh_notif_sent (key, member_id, kind, task_id, title, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(key, member_id) DO UPDATE SET status = excluded.status, error = excluded.error, sent_at = datetime('now')`)
     .run(key, memberId, payload.kind, payload.taskId ?? null, payload.title, status, error);
-  // Une mémoire courte : le journal de démarrage et l'écran d'état lisent les derniers, pas l'histoire.
-  database.prepare('DELETE FROM hh_notif_sent WHERE rowid NOT IN (SELECT rowid FROM hh_notif_sent ORDER BY sent_at DESC, rowid DESC LIMIT 2000)').run();
+  // Pruned by age, not count: this is the only anti-duplicate memory, and some keys must outlive
+  // a busy month (CESU month left open, warranty alert window up to 180 days, weekly reports).
+  database.prepare("DELETE FROM hh_notif_sent WHERE sent_at < datetime('now', '-400 days')").run();
 }
 
 /**
