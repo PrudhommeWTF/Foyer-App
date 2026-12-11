@@ -172,4 +172,10 @@ describe('flux ICS : les tâches datées, sur demande', () => {
     const ics = buildIcs(avec([tache({ text: 'Appeler ; puis relancer, vite' })]));
     assert.ok(ics.includes('SUMMARY:Tâche : Appeler \\; puis relancer\\, vite'));
   });
+
+  it('une tâche d’une liste privée ne sort pas : le flux est partagé avec toute la famille', () => {
+    const st = avec([tache({ id: 'perso', listId: 'lp', note: 'Rendez-vous chez le psy' })]);
+    st.taskLists.push({ id: 'lp', name: 'Perso', color: '#000', icon: 'checklist', kind: 'taches', scope: 'm1', position: 1 });
+    assert.ok(!buildIcs(st).includes('task-perso@foyer'));
+  });
 });

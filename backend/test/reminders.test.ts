@@ -60,6 +60,11 @@ test('les membres affectés reçoivent ; une tâche sans responsable rappelle to
   assert.deepEqual(hits.find((h) => h.taskId === 'b')!.memberIds, ['me', 'm1']);
 });
 
+test('une tâche sans responsable d’une liste privée ne rappelle que son propriétaire', () => {
+  const { hits } = dueReminders([task({ id: 'p', listId: 'lp', who: [] })], ['me', 'm1'], '2026-09-05T18:00', undefined, new Map([['lp', 'm1']]));
+  assert.deepEqual(hits[0].memberIds, ['m1']);
+});
+
 test('la clé porte l’échéance et le réglage : une tâche reportée rappelle à nouveau, un redémarrage non', () => {
   const k1 = dueReminders([task()], [], '2026-09-05T18:00').hits[0].key;
   const k2 = dueReminders([task({ due: '2026-09-06' })], [], '2026-09-06T18:00').hits[0].key;

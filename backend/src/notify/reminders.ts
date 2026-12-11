@@ -111,6 +111,8 @@ export function dueReminders(
   accountMemberIds: string[],
   nowWall: string,
   quiet?: QuietHours,
+  /** Liste privée → son propriétaire : une tâche sans responsable n'y rappelle que lui. */
+  privateOwners: Map<string, string> = new Map(),
   lateWindowMin = LATE_WINDOW_MIN,
 ): { hits: ReminderHit[]; missed: ReminderHit[] } {
   const floor = wallAdd(nowWall, -lateWindowMin);
@@ -120,10 +122,11 @@ export function dueReminders(
     if (t.done) continue;
     const at = fireAt(t, quiet);
     if (!at || at > nowWall) continue;
+    const owner = privateOwners.get(t.listId);
     const hit: ReminderHit = {
       key: `rem|${t.id}|${t.due}|${t.time || ''}|${t.remind}`,
       taskId: t.id,
-      memberIds: t.who.length ? [...t.who] : [...accountMemberIds],
+      memberIds: t.who.length ? [...t.who] : accountMemberIds.filter((m) => !owner || m === owner),
       title: t.text,
       body: whenLabel(t, nowWall) + (t.cat ? ' · ' + t.cat : ''),
       fireAt: at,
@@ -144,7 +147,7 @@ export function assignedBy(before: TaskItem | undefined, after: TaskItem | undef
 }
 
 /** Une liste de préparation vue par le planificateur : de quoi décider du rappel. */
-export interface PrepList { id: string; name: string; kind: string; forMember?: string | null; departure?: string | null; remindDaysBefore?: number | null; }
+export interface PrepList { id: string; name: string; kind: string; scope?: string; forMember?: string | null; departure?: string | null; remindDaysBefore?: number | null; }
 /** Un membre vu par le planificateur : adulte (destinataire par défaut) et disposant d'un compte (donc d'appareils). */
 export interface PrepMember { id: string; name: string; adult: boolean; hasAccount: boolean; }
 
