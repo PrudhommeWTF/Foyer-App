@@ -195,6 +195,13 @@ describe('coût réel', () => {
     tx('2025-01-05', -8169, { contractId: c.id });
     assert.equal(contracts.contractCosts(TODAY).get(c.id), undefined);
   });
+
+  it('compte douze mensualités sur douze mois, pas treize', () => {
+    const c = contract();
+    // Le 19 de chaque mois, du 2025-08-19 au 2026-08-19 : treize dates, dont douze dans l'année écoulée.
+    for (let i = 0; i <= 12; i++) tx(new Date(Date.UTC(2025, 7 + i, 19)).toISOString().slice(0, 10), -1000, { contractId: c.id });
+    assert.equal(contracts.contractCosts(TODAY).get(c.id)!.count, 12);
+  });
 });
 
 describe('règle : rattacher au contrat', () => {
