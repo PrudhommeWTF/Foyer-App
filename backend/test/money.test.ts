@@ -23,6 +23,16 @@ describe('parseCents', () => {
     assert.equal(parseCents('12 345 €'), 1234500);
   });
 
+  it('arrondit au centime au-delà de deux décimales, sans tronquer', () => {
+    assert.equal(parseCents('12.999999999999998'), 1300);
+    assert.equal(parseCents('1.005'), 101);
+    assert.equal(parseCents('-0,285'), -29);
+    assert.equal(parseCents('10.004'), 1000);
+    assert.equal(parseCents(1.005), 101);
+    assert.equal(parseCents(-0.285), -29);
+    assert.equal(parseCents(12.999999999999998), 1300);
+  });
+
   it('gère les milliers dans les deux conventions', () => {
     assert.equal(parseCents('1.234,56'), 123456);
     assert.equal(parseCents('1,234.56'), 123456);
