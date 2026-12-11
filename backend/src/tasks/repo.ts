@@ -61,6 +61,7 @@ export function applyTaskOps(ops: unknown, opts: { trusted?: boolean; entretienO
   const outcome = database.transaction((): ApplyOutcome => {
     const { doc, version } = readDoc();
     const before = items(doc);
+    const avant = JSON.stringify(before);
     const journal = database.prepare('SELECT 1 FROM hh_task_ops WHERE op_id = ?');
     const taskLists = (): Record<string, any>[] => (Array.isArray(doc['taskLists']) ? doc['taskLists'] : []);
     const result = applyOps(before, ops, {
@@ -93,6 +94,9 @@ export function applyTaskOps(ops: unknown, opts: { trusted?: boolean; entretienO
       }
     }
 
+    // Tout déjà journalisé ou sans effet : les identifiants sont retenus, le
+    // document n'est pas réécrit et la version ne bouge pas.
+    const changed = result.listResets.length > 0 || JSON.stringify(result.items) !== avant;
     doc['tasks'] = result.items;
     // Une remise à zéro pose aussi `lastResetAt` sur la liste, qui vit dans le
     // document : c'est écrit dans la même transaction que les coches effacées.
@@ -100,8 +104,8 @@ export function applyTaskOps(ops: unknown, opts: { trusted?: boolean; entretienO
       const byId = new Map(result.listResets.map((r) => [r.listId, r.at]));
       doc['taskLists'] = taskLists().map((l) => (byId.has(l['id']) ? { ...l, lastResetAt: byId.get(l['id']) } : l));
     }
-    const nextVersion = writeDoc(doc);
-    commitHook?.(before, result.items);
+    const nextVersion = changed ? writeDoc(doc) : version;
+    if (changed) commitHook?.(before, result.items);
 
     const remember = database.prepare('INSERT OR IGNORE INTO hh_task_ops (op_id) VALUES (?)');
     for (const opId of result.applied) remember.run(opId);

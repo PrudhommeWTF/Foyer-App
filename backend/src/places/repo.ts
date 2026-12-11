@@ -41,6 +41,7 @@ export function applyPlaceOps(ops: unknown): ApplyOutcome {
   return database.transaction((): ApplyOutcome => {
     const { doc, version } = readDoc();
     const journal = database.prepare('SELECT 1 FROM hh_place_ops WHERE op_id = ?');
+    const before = JSON.stringify([places(doc), items(doc)]);
     const result = applyOps(places(doc), items(doc), ops, {
       alreadyApplied: (opId) => !!journal.get(opId),
     });
@@ -49,9 +50,14 @@ export function applyPlaceOps(ops: unknown): ApplyOutcome {
     // autres téléphones se rechargeraient sans raison.
     if (!result.applied.length) return { ...result, version };
 
-    doc['places'] = result.places;
-    doc['placeItems'] = result.items;
-    const nextVersion = writeDoc(doc);
+    // Tout déjà journalisé ou sans effet : les identifiants sont retenus, le
+    // document n'est pas réécrit et la version ne bouge pas.
+    let nextVersion = version;
+    if (JSON.stringify([result.places, result.items]) !== before) {
+      doc['places'] = result.places;
+      doc['placeItems'] = result.items;
+      nextVersion = writeDoc(doc);
+    }
 
     const remember = database.prepare('INSERT OR IGNORE INTO hh_place_ops (op_id) VALUES (?)');
     for (const opId of result.applied) remember.run(opId);
