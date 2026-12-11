@@ -21,6 +21,7 @@ import * as loans from './loans';
 import { ACCOUNT_KINDS, LoanTerms, TX_KINDS, TxKind } from './types';
 import { log } from '../log';
 import { fail, id, makeHandler } from './http';
+import { parisWall } from '../notify/reminders';
 
 function str(v: unknown, field: string, { max = 200, required = true } = {}): string {
   const s = String(v ?? '').trim();
@@ -246,7 +247,7 @@ export function financesRouter(requireAdmin: AdminGuard): Router {
   r.get('/home', handler((req, res) => {
     const month = String(req.query['month'] || '').trim();
     if (!isMonth(month)) fail('Mois invalide : attendu AAAA-MM.');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = parisWall().slice(0, 10);
     const all = contracts.listContracts();
     const accounts = repo.listAccounts();
     const balances = repo.accountBalances();
@@ -506,7 +507,7 @@ export function financesRouter(requireAdmin: AdminGuard): Router {
     const csv = exportCsv();
     log.info(`Finances : export complet (CSV) par ${who(req)}, ${csv.split('\r\n').length - 2} ligne(s).`);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="foyer-finances-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="foyer-finances-${parisWall().slice(0, 10)}.csv"`);
     res.send(csv);
   }));
 

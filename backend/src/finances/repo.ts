@@ -17,6 +17,7 @@ import { centsToDecimal, monthRange, normaliseLabel, shiftMonth } from './money'
 import {
   Account, AccountCoverage, BudgetMove, Category, CategorySummary, LoanTerms, MonthFlow, MonthSummary, Transaction, TxKind,
 } from './types';
+import { parisWall } from '../notify/reminders';
 
 let database: Database;
 
@@ -187,7 +188,7 @@ export function accountBalances(): Record<number, number> {
  * Même règle que le solde : rien avant la date d'ouverture. Un crédit n'a pas
  * de registre, il n'y est pas.
  */
-export function balanceHistory(today = new Date().toISOString().slice(0, 10)): Record<number, number[]> {
+export function balanceHistory(today = parisWall().slice(0, 10)): Record<number, number[]> {
   const stmt = database.prepare(`
     SELECT a.id AS id, a.opening_balance + COALESCE(SUM(t.amount), 0) AS balance
     FROM fin_accounts a
@@ -431,7 +432,7 @@ export function deleteTransaction(id: number): void {
  * from income and expense: they move money inside the household, they are not
  * resources or spending.
  */
-export function monthSummary(month: string, today = new Date().toISOString().slice(0, 10)): MonthSummary {
+export function monthSummary(month: string, today = parisWall().slice(0, 10)): MonthSummary {
   const { from, to } = monthRange(month);
   const totals = database.prepare(`
     SELECT
@@ -495,7 +496,7 @@ export function monthSummary(month: string, today = new Date().toISOString().sli
  * Daily spending of a month, with the same exclusions as the summary (internal
  * transfers out, expenses only), and the three months before cut at the same day.
  */
-export function monthFlow(month: string, today = new Date().toISOString().slice(0, 10)): MonthFlow {
+export function monthFlow(month: string, today = parisWall().slice(0, 10)): MonthFlow {
   const { from, to } = monthRange(month);
   const days = Number(to.slice(8));
   const day = today.slice(0, 7) === month ? Number(today.slice(8, 10)) : days;

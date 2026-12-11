@@ -10,6 +10,7 @@
 import type { Database } from 'better-sqlite3';
 import { readMembers, writeMembers as writeMembersTable } from './members';
 import { removeAllFor } from './attachments';
+import { parisWall } from '../notify/reminders';
 
 let database: Database;
 export function initContracts(db: Database): void { database = db; }
@@ -261,7 +262,7 @@ export function nextAnniversary(date: string, from: string): string {
  */
 export const DEADLINE_HORIZON_DAYS = 400;
 
-export function deadlines(today = new Date().toISOString().slice(0, 10), horizonDays = DEADLINE_HORIZON_DAYS): Deadline[] {
+export function deadlines(today = parisWall().slice(0, 10), horizonDays = DEADLINE_HORIZON_DAYS): Deadline[] {
   const horizon = addDays(today, horizonDays);
   const out: Deadline[] = [];
 
@@ -306,7 +307,7 @@ export interface ContractCost {
  * point of attaching operations: « ton assurance annonce 75 €, elle en prélève
  * 81,69 » is a fact the transaction list alone never surfaces.
  */
-export function contractCosts(today = new Date().toISOString().slice(0, 10)): Map<number, ContractCost> {
+export function contractCosts(today = parisWall().slice(0, 10)): Map<number, ContractCost> {
   const from = addDays(today, -365);
   const rows = database.prepare(`
     SELECT contract_id AS contractId, COUNT(*) AS count, COALESCE(SUM(-amount), 0) AS total
