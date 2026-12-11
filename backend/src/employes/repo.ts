@@ -121,16 +121,20 @@ export function getShift(id: number): Shift | null {
 export function addShift(employeeId: number, day: string, minutes: number, note: string, by: string | null, via: string | null = null): Shift {
   const info = database.prepare('INSERT INTO emp_shifts (employee_id, day, minutes, note, created_by, created_via) VALUES (?, ?, ?, ?, ?, ?)')
     .run(employeeId, day, minutes, note, by, via);
-  // Une présence contredit un mois marqué « sans présence » : on le rouvre. Cible
-  // uniquement une ligne existante dans cet état (un mois ouvert n'a pas de ligne).
+  reopenNoPresence(employeeId, day, by);
+  return getShift(Number(info.lastInsertRowid))!;
+}
+// Une présence contredit un mois marqué « sans présence » : on le rouvre. Cible
+// uniquement une ligne existante dans cet état (un mois ouvert n'a pas de ligne).
+function reopenNoPresence(employeeId: number, day: string, by: string | null): void {
   database.prepare("UPDATE emp_months SET status = 'ouvert', updated_at = datetime('now'), updated_by = ? WHERE employee_id = ? AND month = ? AND status = 'sans-presence'")
     .run(by, employeeId, day.slice(0, 7));
-  return getShift(Number(info.lastInsertRowid))!;
 }
 export function editShift(id: number, patch: { day?: string; minutes?: number; note?: string }, by: string | null, via: string | null = null): Shift | null {
   const s = getShift(id); if (!s) return null;
   database.prepare("UPDATE emp_shifts SET day = ?, minutes = ?, note = ?, updated_at = datetime('now'), updated_by = ?, updated_via = ? WHERE id = ?")
     .run(patch.day ?? s.day, patch.minutes ?? s.minutes, patch.note ?? s.note, by, via, id);
+  reopenNoPresence(s.employeeId, patch.day ?? s.day, by);
   return getShift(id);
 }
 export function archiveShift(id: number, by: string | null): boolean {
