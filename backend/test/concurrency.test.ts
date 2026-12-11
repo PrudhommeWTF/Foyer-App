@@ -27,10 +27,10 @@ describe('isUpToDate', () => {
     assert.equal(isUpToDate(NaN, 7), true);
   });
 
-  it('accepte une version en avance : elle ne peut venir que de ce serveur', () => {
-    // Le cas n'arrive qu'après une restauration de sauvegarde, où la base repart
-    // en arrière. Refuser condamnerait alors le client jusqu'au rechargement.
-    assert.equal(isUpToDate(9, 7), true);
+  it('refuse une version en avance : après une restauration, le téléphone resté ouvert rejoue sur le document restauré', () => {
+    // Accepter laissait ce téléphone réécrire tout le document d'avant la
+    // restauration. Le 409 lui renvoie la version restaurée, et il rejoue dessus.
+    assert.equal(isUpToDate(9, 7), false);
   });
 });
 
