@@ -125,7 +125,8 @@ export function planPaste(input: PasteInput): PastePlan {
 
 /** Applique un plan. Les suppressions d'abord, les ajouts ensuite. */
 export function applyPaste(sched: SchedSlot[], plan: PastePlan): SchedSlot[] {
-  const partis = new Set(plan.removed.map((s) => s.id));
+  // Les ajoutés sont aussi écartés : rejoué sur un document qui les contient déjà, le collage ne les double pas.
+  const partis = new Set([...plan.removed, ...plan.added].map((s) => s.id));
   return [...sched.filter((s) => !partis.has(s.id)), ...plan.added.map((s) => ({ ...s, who: [...s.who] }))];
 }
 

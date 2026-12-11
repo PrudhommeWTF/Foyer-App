@@ -1474,7 +1474,10 @@ export class FoyerStore {
     const now = new Date().toISOString();
     const ev = id ? this._data()?.events.find((e) => e.id === id) : undefined;
     if (!ev) {
-      this.mutate((d) => { d.events.push({ id: uid('e'), ...draft, by, at: now }); });
+      // Identifiant tiré hors de la mutation, et gardé : rejouée après un 409 sur
+      // un document qui la contient déjà (réponse perdue), elle n'ajoute rien.
+      const nid = uid('e');
+      this.mutate((d) => { if (!d.events.some((e) => e.id === nid)) d.events.push({ id: nid, ...draft, by, at: now }); });
       this.toast('Événement ajouté à l’agenda');
       return { kind: 'done' };
     }
@@ -2018,7 +2021,7 @@ export class FoyerStore {
     const found = this.rooms().find((r) => normText(r.name) === normText(n));
     if (found) return found.id;
     const id = uid('p');
-    this.mutate((d) => { d.rooms = [...(d.rooms || []), { id, name: n, position: (d.rooms || []).length }]; });
+    this.mutate((d) => { if (!(d.rooms || []).some((r) => r.id === id)) d.rooms = [...(d.rooms || []), { id, name: n, position: (d.rooms || []).length }]; });
     return id;
   }
 
@@ -2422,6 +2425,7 @@ export class FoyerStore {
   private createTaskList(name: string, color: string, icon: string, kind: ListKind, scope: string, extra: Partial<TaskList> = {}): string {
     const id = uid('l');
     this.mutate((d) => {
+      if (d.taskLists.some((l) => l.id === id)) return;
       const position = d.taskLists.reduce((m, l) => Math.max(m, l.position ?? 0), -1) + 1;
       d.taskLists.push({ id, name, color, icon, kind, scope, position, ...extra });
     });
@@ -2457,7 +2461,8 @@ export class FoyerStore {
     const d = this._data(); const l = d?.taskLists.find((x) => x.id === listId); if (!d || !l) return;
     const items = d.tasks.filter((t) => t.listId === listId).sort((a, b) => (a.at || '').localeCompare(b.at || '')).map((t) => t.text);
     if (!items.length) { this.toast('La liste est vide, rien à retenir'); return; }
-    this.mutate((dd) => { dd.taskTemplates.push({ id: uid('tp'), name: l.name, kind: l.kind, color: l.color, icon: l.icon, items }); });
+    const nid = uid('tp');
+    this.mutate((dd) => { if (!dd.taskTemplates.some((t) => t.id === nid)) dd.taskTemplates.push({ id: nid, name: l.name, kind: l.kind, color: l.color, icon: l.icon, items }); });
     this.toast('Modèle « ' + l.name + ' » enregistré, ' + items.length + (items.length > 1 ? ' lignes' : ' ligne'));
   }
 
@@ -2665,11 +2670,12 @@ export class FoyerStore {
     const existant = this.mealEvent(key);
     const by = this.me()?.id ?? null;
     const now = new Date().toISOString();
+    const nid = uid('e');
     this.mutate((d) => {
-      const i = existant ? d.events.findIndex((x) => x.id === existant.id) : -1;
+      const i = d.events.findIndex((x) => x.id === existant?.id || x.id === nid);
       if (i >= 0) d.events[i] = { ...d.events[i], date: dateStr, title: titre, time: heure || '—', upBy: by, upAt: now };
       else d.events.push({
-        id: uid('e'), date: dateStr, title: titre, time: heure || '—',
+        id: nid, date: dateStr, title: titre, time: heure || '—',
         who: [by || this.members()[0]?.id].filter((x): x is string => !!x), recur: 'none', end: null, mealKey: key, by, at: now,
       });
     });
@@ -3158,7 +3164,8 @@ export class FoyerStore {
   saveSlot(id: string | null, forme: Omit<SchedSlot, 'id'>, occ: string, scope?: string): ItemResult {
     const avant = id ? this._data()?.sched.find((x) => x.id === id) : undefined;
     if (!avant) {
-      this.mutate((d) => { d.sched.push({ id: uid('s'), ...forme }); });
+      const nid = uid('s');
+      this.mutate((d) => { if (!d.sched.some((x) => x.id === nid)) d.sched.push({ id: nid, ...forme }); });
       this.toast('Créneau ajouté');
       return { kind: 'done' };
     }
@@ -3315,7 +3322,7 @@ export class FoyerStore {
     this.mutate((d) => {
       const i = d.sched.findIndex((x) => x.id === id);
       if (i >= 0) d.sched[i] = { ...d.sched[i], skip: [...new Set([...(d.sched[i].skip || []), occ])] };
-      d.sched.push(detachee);
+      if (!d.sched.some((x) => x.id === detachee.id)) d.sched.push(detachee);
     });
     this.toastWithUndo('Déplacé au ' + dowLabel(dow).toLowerCase() + ' pour ce jour seulement', () => this.mutate((d) => {
       d.sched = d.sched.filter((x) => x.id !== detachee.id);
@@ -3429,6 +3436,7 @@ export class FoyerStore {
   saveMember(): void {
     const s = this.ui(); const name = s.mfName.trim(); if (!name) { this.toast('Donne un prénom'); return; }
     const data = { name, role: s.mfRole.trim(), email: s.mfEmail.trim(), color: s.mfColor, admin: s.mfAdmin, enfant: s.mfEnfant, birthday: s.mfBirthday || null, allerg: s.mfAllerg, refuse: s.mfRefuse };
+    const nid = uid('mb');
     this.mutate((d) => {
       if (s.mfEditId) {
         const i = d.members.findIndex((m) => m.id === s.mfEditId); if (i < 0) return;
@@ -3436,7 +3444,7 @@ export class FoyerStore {
         // de son prénom) survivent au fait qu'un administrateur le renomme.
         const prev = d.members[i];
         d.members[i] = { ...prev, ...data, ini: keptIni(prev, name) };
-      } else d.members.push({ id: uid('mb'), ...data, ini: contactIni(name) });
+      } else if (!d.members.some((m) => m.id === nid)) d.members.push({ id: nid, ...data, ini: contactIni(name) });
     });
     this.toast(s.mfEditId ? 'Membre modifié' : 'Membre ajouté');
     this.patch({ memberForm: false, mfEditId: null });
@@ -3865,7 +3873,7 @@ export class FoyerStore {
           ingr: [...e.ingr], steps: [...e.steps],
         });
       }
-      this.mutate((d) => { d.recipes = [...ajouts, ...d.recipes]; });
+      this.mutate((d) => { d.recipes = [...ajouts.filter((a) => !d.recipes.some((r) => r.id === a.id)), ...d.recipes]; });
       const perdues = rep.photos - photosOk;
       this.toast(ajouts.length + ' recettes importées' + (perdues > 0 ? ', ' + perdues + ' photo(s) non reprise(s)' : ''));
     } finally {
