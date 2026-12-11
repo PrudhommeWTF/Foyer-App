@@ -14,7 +14,7 @@ import * as repo from '../src/finances/repo';
 import { initBlobs } from '../src/storage/blobs';
 import * as imports from '../src/finances/import-repo';
 import * as rules from '../src/finances/rules-repo';
-import { Candidate, Rule, evaluate, matchRule, planChange } from '../src/finances/rules';
+import { Candidate, Rule, evaluate, matchCondition, matchRule, planChange } from '../src/finances/rules';
 import { parseFile } from '../src/finances/import/parse';
 import { resolveAndCollapse, stage } from '../src/finances/import/run';
 
@@ -76,6 +76,14 @@ const axaRule = (name: string, min: string, max: string, categoryId: number, ove
 const byLabel = (needle: string) => repo.listTransactions({ q: needle, limit: 100 }).rows;
 
 beforeEach(reset);
+
+describe('montant d’une règle', () => {
+  it('lit les milliers séparés par une espace', () => {
+    const tx = { amount: -123456 } as Candidate;
+    assert.equal(matchCondition(tx, { field: 'amount', op: 'equals', value: '1 234,56', value2: '' }), true);
+    assert.equal(matchCondition({ amount: -100 } as Candidate, { field: 'amount', op: 'equals', value: '1 234,56', value2: '' }), false);
+  });
+});
 
 describe('anomalie 6 : deux contrats, un seul libellé', () => {
   it('les quatre AXA arrivent sans catégorie, trois au libellé identique', () => {

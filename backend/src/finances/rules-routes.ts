@@ -4,7 +4,7 @@ import * as rules from './rules-repo';
 import { getAccount, getCategory } from './repo';
 import { getContract } from './contracts';
 import { ActionKind, Condition, ConditionField, ConditionOp, MatchMode } from './rules';
-import { isIsoDate } from './money';
+import { isIsoDate, parseCents } from './money';
 import { fail, id, makeHandler } from './http';
 
 const FIELDS: ConditionField[] = ['label', 'amount', 'sens', 'account', 'dayOfMonth', 'date'];
@@ -36,7 +36,7 @@ function condition(raw: Record<string, unknown>, index: number): Condition {
   if (field === 'amount') {
     for (const [v, name] of [[value, 'première'], [value2, 'seconde']] as const) {
       if (!v) continue;
-      if (!Number.isFinite(parseFloat(v.replace(',', '.')))) fail(`Montant invalide (${name} borne) dans la ${where}.`);
+      if (parseCents(v) === null) fail(`Montant invalide (${name} borne) dans la ${where}.`);
     }
   }
   if (field === 'date') {
