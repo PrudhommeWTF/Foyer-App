@@ -181,6 +181,16 @@ describe('Employé à domicile : HTTP', () => {
     assert.equal(mo.json.minutes, 120);
   });
 
+  it('déplacer une présence dans un mois « sans présence » le rouvre aussi', async () => {
+    assert.equal((await appel(ctx.base, 'POST', '/employes/month/no-presence', { month: '2027-04' }, M())).json.status, 'sans-presence');
+    const sh = await appel(ctx.base, 'POST', '/employes/shifts', { day: '2027-03-10', minutes: 90 }, M());
+    const moved = await appel(ctx.base, 'PUT', `/employes/shifts/${sh.json.shift.id}`, { day: '2027-04-08' }, M());
+    assert.equal(moved.status, 200, JSON.stringify(moved.json));
+    const mo = await appel(ctx.base, 'GET', '/employes/month?month=2027-04', undefined, M());
+    assert.equal(mo.json.status, 'ouvert');
+    assert.equal(mo.json.minutes, 90);
+  });
+
   it('sauvegarde et restauration du module (administrateur)', async () => {
     const exp = await appel(ctx.base, 'GET', '/employes/export.json', undefined, A());
     assert.equal(exp.status, 200);

@@ -95,6 +95,19 @@ describe('envoi', () => {
     assert.equal(sent.length, 2, 'un redémarrage au milieu de la minute ne renvoie rien');
   });
 
+  it('la mémoire anti-doublon s’élague à l’âge, pas au nombre', async () => {
+    await notify('emp|e1|2026-08', ['m1'], { kind: 'reminder', title: 'CESU', body: '' });
+    db.exec("UPDATE hh_notif_sent SET sent_at = datetime('now', '-30 days')");
+    await notify('vieux', ['m1'], { kind: 'reminder', title: 'Vieux', body: '' });
+    db.exec("UPDATE hh_notif_sent SET sent_at = datetime('now', '-401 days') WHERE key = 'vieux'");
+    // Un mois chargé : bien plus de 2000 envois récents.
+    const ins = db.prepare("INSERT INTO hh_notif_sent (key, member_id, kind, status) VALUES (?, 'm2', 'reminder', 'sent')");
+    for (let i = 0; i < 2100; i++) ins.run('rem|' + i);
+    await notify('declencheur', ['m1'], { kind: 'reminder', title: 'x', body: '' });
+    assert.equal((await notify('emp|e1|2026-08', ['m1'], { kind: 'reminder', title: 'CESU', body: '' })).members[0].status, 'skipped');
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM hh_notif_sent WHERE key = 'vieux'").get() as { n: number }).n, 0);
+  });
+
   it('un membre sans appareil est noté « aucun appareil », visiblement', async () => {
     const r = await notify('k2', ['m1'], { kind: 'reminder', title: 'Plombier', body: '' });
     assert.equal(r.members[0].status, 'no-device');

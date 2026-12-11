@@ -12,7 +12,7 @@
 // « Annuler » envoie. Annuler ne remet jamais le tableau en bloc : ce serait
 // effacer ce que l'autre appareil a écrit entre-temps.
 import { ListKind, Maintenance, MaintenancePatch, Remind, TaskDone, TaskItem, TaskRec } from './models';
-import { nextOccurrence } from './recurrence';
+import { anchorRec, nextOccurrence } from './recurrence';
 import { endKey, moveKey, startKey } from './task-order';
 
 /** Les champs qu'une modification peut viser. `who` est remplacé, jamais fusionné. */
@@ -66,6 +66,7 @@ function assign(t: TaskItem, f: TaskFields): TaskItem {
   if (next.parentId) { next.due = null; delete next.time; delete next.rec; delete next.remind; }
   if (next.time == null) delete next.time;
   if (!next.rec) delete next.rec;
+  else next.rec = anchorRec(next.rec, next.due, f.due !== undefined && f.due !== t.due);
   // Une série garde son rappel sans échéance (geste d'entretien jamais noté).
   if (!next.remind || (!next.due && !next.rec)) delete next.remind;
   return next;

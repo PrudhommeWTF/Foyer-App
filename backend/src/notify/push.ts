@@ -216,8 +216,8 @@ export function isPushEndpointAllowed(endpoint: string): boolean {
 export interface SentRow { key: string; memberId: string; kind: string; taskId: string | null; title: string; status: SendStatus; error: string | null; sentAt: string; }
 
 /** Les derniers envois, tous membres confondus : c'est l'écran d'état. */
-export function recentSends(limit = 30): SentRow[] {
-  return (database.prepare('SELECT * FROM hh_notif_sent ORDER BY sent_at DESC, rowid DESC LIMIT ?').all(limit) as Record<string, unknown>[]).map((r) => ({
+export function recentSends(limit = 30, memberId: string | null = null): SentRow[] {
+  return (database.prepare('SELECT * FROM hh_notif_sent WHERE ? IS NULL OR member_id = ? ORDER BY sent_at DESC, rowid DESC LIMIT ?').all(memberId, memberId, limit) as Record<string, unknown>[]).map((r) => ({
     key: r['key'] as string, memberId: r['member_id'] as string, kind: r['kind'] as string, taskId: (r['task_id'] as string) || null,
     title: r['title'] as string, status: r['status'] as SendStatus, error: (r['error'] as string) || null, sentAt: r['sent_at'] as string,
   }));
@@ -231,8 +231,9 @@ function record(key: string, memberId: string, payload: PushPayload, status: Sen
   database.prepare(`INSERT INTO hh_notif_sent (key, member_id, kind, task_id, title, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(key, member_id) DO UPDATE SET status = excluded.status, error = excluded.error, sent_at = datetime('now')`)
     .run(key, memberId, payload.kind, payload.taskId ?? null, payload.title, status, error);
-  // Une mémoire courte : le journal de démarrage et l'écran d'état lisent les derniers, pas l'histoire.
-  database.prepare('DELETE FROM hh_notif_sent WHERE rowid NOT IN (SELECT rowid FROM hh_notif_sent ORDER BY sent_at DESC, rowid DESC LIMIT 2000)').run();
+  // Pruned by age, not count: this is the only anti-duplicate memory, and some keys must outlive
+  // a busy month (CESU month left open, warranty alert window up to 180 days, weekly reports).
+  database.prepare("DELETE FROM hh_notif_sent WHERE sent_at < datetime('now', '-400 days')").run();
 }
 
 /**

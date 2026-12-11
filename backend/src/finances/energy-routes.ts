@@ -8,10 +8,11 @@ import { fail, id, makeHandler } from './http';
 const handler = makeHandler('Finances/énergie : erreur inattendue', 'Erreur sur les relevés : ');
 
 /** An index or a kWh figure: positive, decimals allowed, empty means unknown. */
-const measure = (v: unknown, field: string): number | null => {
-  const s = String(v ?? '').trim().replace(',', '.');
+export const measure = (v: unknown, field: string): number | null => {
+  // Spaces (regular or non-breaking) group thousands: « 10 600 » is 10600, never 10.
+  const s = String(v ?? '').replace(/\s/g, '').replace(',', '.');
   if (!s) return null;
-  const n = parseFloat(s);
+  const n = Number(s);
   if (!Number.isFinite(n)) fail(`Valeur invalide pour « ${field} », par exemple 10600 ou 10600,5.`);
   if (n < 0) fail(`« ${field} » ne peut pas être négatif : un compteur ne recule pas.`);
   return n;

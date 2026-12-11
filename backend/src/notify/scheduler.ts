@@ -11,7 +11,7 @@ import { EmpMonthState, PrepList, PrepMember, QuietHours, ReminderHit, WarrantyW
 
 export interface SchedulerDeps {
   tasks: () => TaskItem[];
-  /** Les listes du foyer : le planificateur n'y lit que les listes de préparation datées. */
+  /** Les listes du foyer : listes de préparation datées, et propriétaire des listes privées. */
   lists: () => PrepList[];
   /** Les membres du foyer, avec adulte/compte, pour choisir les destinataires d'un rappel de préparation. */
   members: () => PrepMember[];
@@ -86,7 +86,8 @@ export async function tick(deps: SchedulerDeps, nowWall = parisWall()): Promise<
   const tasks = entretienOn ? all : all.filter((t) => !gestes.has(t.id));
   const wantsHit = (h: ReminderHit, m: string): boolean => deps.wants(m, gestes.has(h.taskId) ? 'entretien' : 'reminder');
 
-  const { hits, missed } = dueReminders(tasks, deps.accounts(), nowWall, quiet);
+  const privateOwners = new Map(deps.lists().filter((l) => l.scope && l.scope !== 'shared').map((l) => [l.id, l.scope!]));
+  const { hits, missed } = dueReminders(tasks, deps.accounts(), nowWall, quiet, privateOwners);
   for (const h of missed) {
     const pour = h.memberIds.filter((m) => wantsHit(h, m));
     if (!pour.length) continue;

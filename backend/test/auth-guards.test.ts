@@ -46,7 +46,7 @@ const PROTEGES: [string, string][] = [
   ['POST', '/system/update'], ['GET', '/system/status'],
   ['POST', '/system/backup'], ['GET', '/system/backup/foyer-2026-01-01-1200.db'], ['DELETE', '/system/backup/foyer-2026-01-01-1200.db'],
   ['GET', '/settings'], ['PATCH', '/settings'], ['GET', '/settings/export'], ['POST', '/settings/import'],
-  ['GET', '/files/1'], ['POST', '/files?owner=document&id=d1'], ['DELETE', '/files/1'],
+  ['GET', '/files/1'], ['POST', '/files?owner=document&id=d1'],
   ['POST', '/shopping/ops'], ['POST', '/tasks/ops'], ['POST', '/recipes/import'],
   ['GET', '/push/status'], ['POST', '/push/subscribe'], ['POST', '/push/unsubscribe'], ['DELETE', '/push/subscribe/1'], ['POST', '/push/test'],
   ['GET', '/finances/bootstrap'], ['GET', '/finances/home?month=2026-01'], ['GET', '/finances/dashboard?month=2026-01'],

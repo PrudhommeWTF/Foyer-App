@@ -3,11 +3,12 @@
 // Un appareil s'abonne pour le membre connecté ; un membre ne voit et ne
 // retire que ses appareils, mais le journal des envois est celui du foyer :
 // « Marie n'a aucun appareil abonné » est une information pour Thomas aussi.
+// Un enfant ne lit que ses propres envois (titres de vie scolaire, CESU…).
 import express, { Request, Response, Router } from 'express';
 import { addDevice, isPushEndpointAllowed, isSubscription, listDevices, notify, publicKey, recentSends, removeDevice, removeDeviceByEndpoint } from './push';
 import { log } from '../log';
 
-export function pushRouter(memberOf: (req: Request) => string | null, appUrl: () => string): Router {
+export function pushRouter(memberOf: (req: Request) => string | null, appUrl: () => string, isChild: (req: Request) => boolean): Router {
   const r = express.Router();
   r.use(express.json({ limit: '16kb' }));
 
@@ -18,7 +19,7 @@ export function pushRouter(memberOf: (req: Request) => string | null, appUrl: ()
       devices: me ? listDevices(me).map((d) => ({ id: d.id, ua: d.ua, createdAt: d.createdAt, lastOkAt: d.lastOkAt, lastError: d.lastError })) : [],
       /** Qui du foyer a au moins un appareil : dit à qui les rappels peuvent arriver. */
       subscribed: [...new Set(listDevices().map((d) => d.memberId))],
-      sends: recentSends(),
+      sends: recentSends(30, isChild(req) ? me : null),
     });
   });
 

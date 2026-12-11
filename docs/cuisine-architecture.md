@@ -355,7 +355,6 @@ référentiel actuel aurait produit des faux négatifs, ce que ce module refuse.
 | `POST /api/shopping/ops` | Applique un lot (`add`, `set-state`, `edit`, `remove`). Rend les articles, la version, les opérations retenues et celles écartées avec leur raison. |
 | `POST /api/files?owner=recipe&id=<id>&filename=<nom>` | Range une photo de recette. Corps : les octets bruts. |
 | `GET /api/files/<id>` | Sert le fichier, en flux (`inline` pour une image, `attachment` sinon). |
-| `DELETE /api/files/<id>` | Rend les octets au disque. Appelé à la suppression d'une fiche : la copie d'une pièce d'identité n'a pas à attendre le ménage du prochain démarrage. |
 | `GET /api/finances/attachments-check` | Diagnostic du magasin, désormais **pour les deux tables**. Chaque ligne signalée porte son détenteur. |
 
 Une opération écartée l'est **définitivement**, pas différée : le client la retire

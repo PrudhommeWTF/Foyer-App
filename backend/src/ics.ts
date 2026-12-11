@@ -133,8 +133,10 @@ export function buildIcs(state: HouseholdState, deadlines: Deadline[] = [], cal:
   // l'UID stable. Une tâche faite disparaît du flux, comme elle disparaît du jour.
   if (setting('icsTasks', state)) {
     const listName = (id: string): string => (state.taskLists || []).find((l) => l.id === id)?.name || '';
+    // A private list is hidden from the other members; the feed is shared with the whole family.
+    const prive = new Set((state.taskLists || []).filter((l) => l.scope !== 'shared').map((l) => l.id));
     for (const t of state.tasks || []) {
-      if (t.done || !t.due) continue;
+      if (t.done || !t.due || prive.has(t.listId)) continue;
       L.push('BEGIN:VEVENT', `UID:task-${t.id}@foyer`, `DTSTAMP:${dtstamp}`);
       if (t.time && /^\d{2}:\d{2}$/.test(t.time)) {
         const [hh, mm] = t.time.split(':');

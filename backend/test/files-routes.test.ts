@@ -23,7 +23,6 @@ let dir: string;
 
 /** En-têtes minuscules mais authentiques : le détecteur lit les octets. */
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
-const PNG2 = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
 const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(64, 0x20)]);
 
 const put = async (owner: string, id: string, name: string, body: Buffer) => {
@@ -109,31 +108,5 @@ describe('service', () => {
     const res = await fetch(`${base}/files/${f.id}`);
     assert.equal(res.status, 410);
     assert.match((await res.json()).error, /pieces/);
-  });
-});
-
-describe('suppression', () => {
-  it('retire la fiche et rend les octets au disque', async () => {
-    const f = (await put('recipe', 'r1', 'gratin.png', PNG)).json.file;
-    const res = await fetch(`${base}/files/${f.id}`, { method: 'DELETE' });
-    assert.equal(res.status, 204);
-    assert.equal(files.get(f.id), null);
-    assert.equal((await fetch(`${base}/files/${f.id}`)).status, 404);
-  });
-
-  it('garde les octets tant qu’une autre fiche les réclame', async () => {
-    const a = (await put('recipe', 'r1', 'photo.png', PNG)).json.file;
-    const b = (await put('recipe', 'r2', 'copie.png', PNG)).json.file;
-    await fetch(`${base}/files/${b.id}`, { method: 'DELETE' });
-    // La première photo doit survivre à la suppression de la seconde.
-    assert.equal((await fetch(`${base}/files/${a.id}`)).status, 200);
-  });
-
-  it('répond franchement sur un fichier déjà parti', async () => {
-    // Un dépôt pour créer le répertoire, puis une suppression sur un identifiant
-    // qui n'existe pas, et sur un identifiant qui n'en est pas un.
-    await put('recipe', 'r1', 'gratin.png', PNG2);
-    assert.equal((await fetch(`${base}/files/9999`, { method: 'DELETE' })).status, 404);
-    assert.equal((await fetch(`${base}/files/zero`, { method: 'DELETE' })).status, 400);
   });
 });

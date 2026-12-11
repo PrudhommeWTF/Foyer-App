@@ -203,6 +203,8 @@ export interface TaskRec {
   until?: string | null;
   /** La saison, bornes comprises en MM-JJ : la série ne tombe que de `from` à `to` (voir recurrence.ts). */
   season?: { from: string; to: string } | null;
+  /** Jour du mois retenu d'une série mensuelle ou annuelle à date fixe (posé par anchorRec, recurrence.ts). */
+  day?: number;
 }
 /**
  * Le réglage de rappel d'une tâche. Aucun par défaut, réglé tâche par tâche.

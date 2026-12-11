@@ -4,7 +4,7 @@
 import crypto from 'crypto';
 import type { Database } from 'better-sqlite3';
 import { readMembers, writeMembers } from './members';
-import { coveredThrough, gapsOver, initImportRepo } from './import-repo';
+import { coveredThrough, gapsOver, initImportRepo, unmergeTransfer, ungroupIfOrphan } from './import-repo';
 import { initAttachments, removeAllFor } from './attachments';
 import { initContracts } from './contracts';
 import { initDashboard } from './dashboard';
@@ -381,16 +381,21 @@ export function createTransaction(input: TxInput): Transaction {
  * the rules will not undo the correction the user just made.
  */
 export function updateTransaction(id: number, input: TxInput): Transaction | null {
-  const info = database.prepare(`
-    UPDATE fin_transactions
-    SET account_id = ?, date = ?, amount = ?, kind = ?, label = ?, category_id = ?, contract_id = ?,
-        notes = ?, cleared = ?, rule_id = NULL, updated_at = strftime('%Y-%m-%d %H:%M:%f','now')
-    WHERE id = ?
-  `).run(
-    input.accountId, input.date, input.amount, input.kind, input.label,
-    input.categoryId, input.contractId ?? null, input.notes, input.cleared ? 1 : 0, id,
-  );
-  return info.changes ? getTransaction(id) : null;
+  return database.transaction(() => {
+    const old = database.prepare('SELECT transfer_group AS g, kind, amount FROM fin_transactions WHERE id = ?').get(id) as { g: string | null; kind: TxKind; amount: number } | undefined;
+    // A leg whose amount or kind changes no longer mirrors the other: both become ordinary operations again.
+    if (old?.g && (old.kind !== input.kind || old.amount !== input.amount)) unmergeTransfer(old.g);
+    const info = database.prepare(`
+      UPDATE fin_transactions
+      SET account_id = ?, date = ?, amount = ?, kind = ?, label = ?, category_id = ?, contract_id = ?,
+          notes = ?, cleared = ?, rule_id = NULL, updated_at = strftime('%Y-%m-%d %H:%M:%f','now')
+      WHERE id = ?
+    `).run(
+      input.accountId, input.date, input.amount, input.kind, input.label,
+      input.categoryId, input.contractId ?? null, input.notes, input.cleared ? 1 : 0, id,
+    );
+    return info.changes ? getTransaction(id) : null;
+  })();
 }
 
 /**
@@ -413,7 +418,11 @@ export function setCategoriesManual(items: { id: number; categoryId: number }[])
 export function deleteTransaction(id: number): void {
   // Its receipts go with it: kept, they would be rows nothing can reach.
   removeAllFor('transaction', id);
-  database.prepare('DELETE FROM fin_transactions WHERE id = ?').run(id);
+  database.transaction(() => {
+    const g = (database.prepare('SELECT transfer_group AS g FROM fin_transactions WHERE id = ?').get(id) as { g: string | null } | undefined)?.g;
+    database.prepare('DELETE FROM fin_transactions WHERE id = ?').run(id);
+    if (g) ungroupIfOrphan(g);
+  })();
 }
 
 // ---- aggregates ----------------------------------------------------------

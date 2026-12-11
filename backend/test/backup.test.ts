@@ -11,7 +11,7 @@ import { beforeEach, describe, it } from 'node:test';
 import Database from 'better-sqlite3';
 import { FIN_SCHEMA_VERSION, migrateFinances } from '../src/finances/schema';
 import * as repo from '../src/finances/repo';
-import { initBlobs } from '../src/storage/blobs';
+import { absolute, initBlobs } from '../src/storage/blobs';
 import * as backup from '../src/finances/backup';
 import * as contracts from '../src/finances/contracts';
 import * as rules from '../src/finances/rules-repo';
@@ -180,5 +180,18 @@ describe('restauration', () => {
     assert.throws(() => backup.restoreModule(dump));
     assert.deepEqual(backup.exportModule().counts, avant, 'tout ou rien');
     assert.equal(repo.listTransactions({}).rows.length, 1);
+  });
+
+  it('ne suit jamais un chemin de pièce hors du magasin, ni un type servi tel quel', () => {
+    const sha = 'a'.repeat(64);
+    const dump = JSON.parse(JSON.stringify(backup.exportModule()));
+    dump.tables['fin_attachments'] = [
+      { id: 1, owner_kind: 'contract', owner_id: 1, name: 'piege', mime: 'text/html', size: 1, sha256: sha, rel_path: '../../../etc/foyer/foyer.env' },
+      { id: 2, owner_kind: 'contract', owner_id: 1, name: 'sans empreinte', mime: 'application/pdf', size: 1, sha256: '../x', rel_path: 'x.pdf' },
+    ];
+    backup.restoreModule(dump);
+    const rows = db.prepare('SELECT rel_path, mime FROM fin_attachments').all();
+    assert.deepEqual(rows, [{ rel_path: tmpPath.join('aa', sha + '.env'), mime: 'application/octet-stream' }]);
+    assert.throws(() => absolute('../../../etc/foyer/foyer.env'), /hors du répertoire/);
   });
 });

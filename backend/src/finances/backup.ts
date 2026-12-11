@@ -10,6 +10,7 @@
 import type { Database } from 'better-sqlite3';
 import { FIN_SCHEMA_VERSION, MARK_FIXED_SQL } from './schema';
 import { log } from '../log';
+import { INLINE_MIMES, relPathFor } from '../storage/blobs';
 
 let database: Database;
 export function initBackup(db: Database): void { database = db; }
@@ -109,7 +110,14 @@ export function restoreModule(backup: unknown): RestoreReport {
     for (const t of [...TABLES].reverse()) database.prepare(`DELETE FROM ${t}`).run();
 
     for (const t of TABLES) {
-      const rows = (b.tables![t] || []) as Record<string, unknown>[];
+      let rows = (b.tables![t] || []) as Record<string, unknown>[];
+      // A file row's path and type are never taken on trust: the path is rebuilt
+      // from the hash (no way out of the store) and the type must be one served inline.
+      if (t === 'fin_attachments') rows = rows.filter((r) => typeof r['sha256'] === 'string' && /^[0-9a-f]{64}$/.test(r['sha256'])).map((r) => ({
+        ...r,
+        rel_path: relPathFor(r['sha256'] as string, /(\.[a-z0-9]{1,5})$/i.exec(String(r['rel_path'] ?? ''))?.[1] ?? ''),
+        mime: INLINE_MIMES.includes(r['mime'] as string) ? r['mime'] : 'application/octet-stream',
+      }));
       if (!rows.length) continue;
       // Colonnes réellement présentes dans ce schéma : une sauvegarde plus
       // ancienne en a moins, et une colonne inconnue ferait échouer l'INSERT.

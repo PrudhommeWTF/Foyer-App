@@ -42,6 +42,8 @@ export interface RecRule {
   grace?: number;
   until?: string | null;
   season?: Season | null;
+  /** Le jour du mois d'une série mensuelle ou annuelle à date fixe (voir anchorRec) : le 31 ramené au 28 février revient le 31 mars. */
+  day?: number;
 }
 /** Une partie de l'année, bornes comprises, en MM-JJ : `{ from: '05-01', to: '09-30' }`. */
 export interface Season { from: string; to: string; }
@@ -121,12 +123,25 @@ function matches(rec: RecRule, origin: string, day: string): boolean {
     }
     case 'monthly': {
       const months = (year(day) - year(origin)) * 12 + (month(day) - month(origin));
-      return months % every === 0 && dom(day) === Math.min(dom(origin), daysInMonth(year(day), month(day)));
+      return months % every === 0 && dom(day) === Math.min(rec.day || dom(origin), daysInMonth(year(day), month(day)));
     }
     case 'yearly':
       return (year(day) - year(origin)) % every === 0 && month(day) === month(origin)
-        && dom(day) === Math.min(dom(origin), daysInMonth(year(day), month(day)));
+        && dom(day) === Math.min(rec.day || dom(origin), daysInMonth(year(day), month(day)));
   }
+}
+
+/**
+ * Retient dans la règle le jour du mois d'une série mensuelle ou annuelle à
+ * date fixe : l'échéance courante, une fois ramenée au 28 février, ne dit plus
+ * que la série tombe le 31 (ni le 29 février d'une série annuelle). Le jour
+ * suit l'échéance quand elle vient d'être choisie (`moved`), sinon il est
+ * gardé ; il n'existe pas pour les autres règles.
+ */
+export function anchorRec<R extends RecRule>(rec: R, due: string | null, moved: boolean): R {
+  const { day, ...rest } = rec;
+  if (!due || rec.base !== 'due' || (rec.freq !== 'monthly' && rec.freq !== 'yearly')) return rest as R;
+  return { ...rest, day: !moved && day ? day : dom(due) } as R;
 }
 
 /** La première date de la règle strictement après `after`, ou null au-delà de l'horizon. */

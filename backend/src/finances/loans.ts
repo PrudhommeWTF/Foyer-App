@@ -192,7 +192,7 @@ export function loanView(a: Account, today = parisWall().slice(0, 10)): LoanView
     insuranceLeft: left.reduce((s, r) => s + r.insurance, 0),
     monthly: t.payment + t.insurance,
     next: left.length ? left[0] : null,
-    thisYear: yearTotals(rows, today.slice(0, 4)),
+    thisYear: yearTotals(withPast(t, anchor, rows), today.slice(0, 4)),
   };
 }
 
@@ -203,6 +203,13 @@ const yearTotals = (rows: Instalment[], year: string): { interest: number; insur
     insurance: inYear.reduce((s, r) => s + r.insurance, 0),
   };
 };
+
+/**
+ * Le tableau recalé, précédé des échéances d'origine d'avant le recalage : une
+ * année à cheval sur une correction a payé les unes et les autres.
+ */
+const withPast = (t: LoanTerms, anchor: { date: string; n: number }, rows: Instalment[]): Instalment[] =>
+  anchor.n > 1 ? [...schedule(t).filter((r) => r.date < anchor.date), ...rows] : rows;
 
 /** Le tableau d'amortissement d'un compte, tel qu'il se compare à celui de la banque. */
 export function loanSchedule(a: Account): Instalment[] {
@@ -216,5 +223,8 @@ export function loanSchedule(a: Account): Instalment[] {
  */
 export function interestPaidIn(a: Account, year: number): { interest: number; insurance: number } {
   if (a.kind !== 'credit' || !a.loan) return { interest: 0, insurance: 0 };
-  return yearTotals(loanSchedule(a), String(year));
+  try {
+    const anchor = anchorOf(a, a.loan);
+    return yearTotals(withPast(a.loan, anchor, schedule(a.loan, anchor)), String(year));
+  } catch { return { interest: 0, insurance: 0 }; }
 }
