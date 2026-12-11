@@ -44,6 +44,7 @@ export function applyShoppingOps(ops: unknown): ApplyOutcome {
   const database = docDb();
   return database.transaction((): ApplyOutcome => {
     const { doc, version } = readDoc();
+    const before = JSON.stringify([items(doc), memory(doc)]);
     const journal = database.prepare('SELECT 1 FROM hh_shop_ops WHERE op_id = ?');
     const result = applyOps(items(doc), memory(doc), ops, {
       aisleIds: ids(doc, 'aisles'),
@@ -55,11 +56,16 @@ export function applyShoppingOps(ops: unknown): ApplyOutcome {
     // autres téléphones se rechargeraient sans raison.
     if (!result.applied.length) return { ...result, version };
 
-    doc['shop'] = result.items;
-    // Élagage hors de applyOps (qui reste déterministe) : à l'heure réelle, dans
-    // la même transaction que l'écriture des articles.
-    doc['shopMemory'] = pruneMemory(result.memory, Date.now());
-    const nextVersion = writeDoc(doc);
+    // Tout déjà journalisé ou sans effet : les identifiants sont retenus, le
+    // document n'est pas réécrit et la version ne bouge pas.
+    let nextVersion = version;
+    if (JSON.stringify([result.items, result.memory]) !== before) {
+      doc['shop'] = result.items;
+      // Élagage hors de applyOps (qui reste déterministe) : à l'heure réelle, dans
+      // la même transaction que l'écriture des articles.
+      doc['shopMemory'] = pruneMemory(result.memory, Date.now());
+      nextVersion = writeDoc(doc);
+    }
 
     const remember = database.prepare('INSERT OR IGNORE INTO hh_shop_ops (op_id) VALUES (?)');
     for (const opId of result.applied) remember.run(opId);

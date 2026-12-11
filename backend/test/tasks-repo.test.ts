@@ -64,6 +64,20 @@ describe('application d’un lot', () => {
     assert.equal(stored().tasks.length, 0, 'mais la tâche supprimée entre-temps ne revient pas');
   });
 
+  it('un lot rejoué ou sans effet est acquitté sans faire tourner la version', () => {
+    seed();
+    applyTaskOps([add('o1', 't1', 'Poubelles'), { opId: 'o2', op: 'done', id: 't1', by: 'me' }]);
+    const before = getTasks().version;
+    const rejeu = applyTaskOps([add('o1', 't1', 'Poubelles')]);
+    assert.deepEqual(rejeu.applied, ['o1']);
+    assert.equal(rejeu.version, before, 'déjà journalisé : rien à réécrire');
+    const encore = applyTaskOps([{ opId: 'o3', op: 'done', id: 't1', by: 'm1' }]);
+    assert.deepEqual(encore.applied, ['o3']);
+    assert.equal(encore.version, before, 'déjà faite : le document est le même');
+    assert.equal(applyTaskOps([add('o3', 't2', 'Maillots')]).applied.length, 1, 'o3 est bien journalisé : rejoué, il ne crée rien');
+    assert.equal(stored().tasks.length, 1);
+  });
+
   it('deux téléphones qui cochent la même tâche : elle reste cochée, une seule fois', () => {
     seed({ tasks: [{ id: 't1', listId: 'l1', text: 'Poubelles', who: [], due: null, done: false }] });
     applyTaskOps([{ opId: 'a', op: 'done', id: 't1', by: 'me', at: '2026-09-05T10:00:00Z' }]);
