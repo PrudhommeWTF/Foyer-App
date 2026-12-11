@@ -213,7 +213,7 @@ function readCapped(res: http.IncomingMessage, max: number): Promise<Buffer> {
  * `rejectUnauthorized` reste vrai et `servername` porte le vrai nom : épingler
  * l'adresse n'affaiblit en rien la vérification du certificat.
  */
-export function requetePinned(url: URL, adresse: string, accept: string): Promise<http.IncomingMessage> {
+export function requetePinned(url: URL, adresse: string, accept: string, timeoutMs = TIMEOUT_MS): Promise<http.IncomingMessage> {
   const tls = url.protocol === 'https:';
   const options: https.RequestOptions = {
     host: adresse,
@@ -231,9 +231,10 @@ export function requetePinned(url: URL, adresse: string, accept: string): Promis
   };
   return new Promise((resolve, reject) => {
     const req = (tls ? https : http).request(options, resolve);
-    req.setTimeout(TIMEOUT_MS, () => {
-      req.destroy(Object.assign(new Error('délai dépassé'), { code: 'ETIMEDOUT' }));
-    });
+    // A hard deadline over headers AND body: req.setTimeout only fires after a
+    // silence, so a site dribbling one byte every few seconds would hold forever.
+    const deadline = setTimeout(() => req.destroy(Object.assign(new Error('délai dépassé'), { code: 'ETIMEDOUT' })), timeoutMs);
+    req.on('close', () => clearTimeout(deadline));
     req.on('error', reject);
     req.end();
   });
