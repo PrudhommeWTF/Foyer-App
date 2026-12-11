@@ -622,7 +622,7 @@ const appUrl = (): string => String(effectiveSetting('publicUrl') || '');
 // (voir docs/portail-enfant.md). Le réabonnement automatique du service worker
 // bute sur le même refus.
 api.post('/push/subscribe', auth, denySwitched);
-api.use('/push', auth, apiTokenLimiter, denyToken, requireMember, pushRouter((req) => currentMember(req as AuthedRequest)?.id ?? null, appUrl));
+api.use('/push', auth, apiTokenLimiter, denyToken, requireMember, pushRouter((req) => currentMember(req as AuthedRequest)?.id ?? null, appUrl, (req) => !!currentMember(req as AuthedRequest)?.enfant));
 
 // La seule sortie réseau du module Cuisine : l'import d'une recette depuis une
 // URL, déclenché par l'utilisateur, journalisé, coupable par FOYER_RECIPE_IMPORT.
