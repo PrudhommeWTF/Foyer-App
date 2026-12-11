@@ -12,7 +12,8 @@
  */
 export function parseCents(input: string | number | null | undefined): number | null {
   if (input === null || input === undefined) return null;
-  if (typeof input === 'number') return Number.isFinite(input) ? Math.round(input * 100) : null;
+  // Via its shortest decimal form, as 1.005 * 100 is 100.4999 in floats; exponent forms (tiny or huge) round plainly.
+  if (typeof input === 'number') return !Number.isFinite(input) ? null : /e/.test(String(input)) ? Math.round(input * 100) : parseCents(String(input));
 
   let s = String(input).trim();
   if (!s) return null;
@@ -35,7 +36,8 @@ export function parseCents(input: string | number | null | undefined): number | 
   if (!/^\d*\.?\d*$/.test(s) || !/\d/.test(s)) return null;
 
   const [whole, frac = ''] = s.split('.');
-  const cents = parseInt(whole || '0', 10) * 100 + parseInt((frac + '00').slice(0, 2), 10);
+  // Beyond the cent, round half away from zero on the digits themselves (the sign comes after).
+  const cents = parseInt(whole || '0', 10) * 100 + parseInt((frac + '00').slice(0, 2), 10) + ((frac[2] ?? '0') >= '5' ? 1 : 0);
   if (!Number.isFinite(cents)) return null;
   return negative ? -cents : cents;
 }
