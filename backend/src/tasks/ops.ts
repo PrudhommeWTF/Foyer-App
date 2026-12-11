@@ -226,6 +226,8 @@ export interface OpsContext {
    * `edId` ou `revEx` et écrivent dans une liste `devoirs`. Jamais vrai pour ce qui vient d'un téléphone ou d'un assistant.
    */
   trusted?: boolean;
+  /** Module Entretien désactivé : ses gestes sont figés (ni coche, ni stock, ni coût). */
+  entretienOff?: boolean;
 }
 
 export interface SkippedOp { opId: string; reason: string }
@@ -609,6 +611,9 @@ export function applyOps(items: TaskItem[], ops: unknown, ctx: OpsContext): Appl
     const at = trimmed(o['at'], 40) || new Date().toISOString();
     const by = trimmed(o['by'], 80) || null;
     const idx = out.findIndex((i) => i.id === id);
+    if (ctx.entretienOff && ((idx >= 0 && isEntretien(out[idx].listId, ctx)) || isEntretien(trimmed(o['listId'], 80), ctx))) {
+      skipped.push({ opId, reason: 'Le module Entretien est désactivé.' }); continue;
+    }
 
     switch (o['op']) {
       case 'add': {

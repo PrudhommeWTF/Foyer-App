@@ -11,6 +11,7 @@ import crypto from 'crypto';
 import { HouseholdState } from '../models';
 import { getIcsToken, getSchoolHolidaysCache, getStateByIcsToken, setIcsToken, setSchoolHolidaysCache } from '../db';
 import { declOf, setting } from '../settings/registry';
+import { effectiveSetting } from '../settings/repo';
 import { buildIcs } from '../ics';
 import { calendarFacts } from '../schedule';
 import { DEADLINE_HORIZON_DAYS, deadlines as contractDeadlines } from '../finances/contracts';
@@ -109,7 +110,7 @@ export function calendarRouter(deps: CalendarDeps): Router {
     const academie = setting('academie', state);
     const cache = academie ? getSchoolHolidaysCache(academie) : null;
     const schoolHolidays = (cache?.data as { start: string; end: string }[] | undefined) || [];
-    res.send(buildIcs(state, contractDeadlines(today, DEADLINE_HORIZON_DAYS), calendarFacts(schoolHolidays), today));
+    res.send(buildIcs(state, effectiveSetting('modFinances') === false ? [] : contractDeadlines(today, DEADLINE_HORIZON_DAYS), calendarFacts(schoolHolidays), today));
   });
 
   return r;
