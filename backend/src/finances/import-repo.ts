@@ -151,14 +151,7 @@ export function undoImport(id: number): { deleted: number; ungrouped: number } {
     ).all(id) as { g: string }[];
     const info = database.prepare('DELETE FROM fin_transactions WHERE import_id = ?').run(id);
     let ungrouped = 0;
-    for (const { g } of groups) {
-      const left = database.prepare('SELECT COUNT(*) AS n FROM fin_transactions WHERE transfer_group = ?').get(g) as { n: number };
-      if (left.n < 2) {
-        ungrouped += database.prepare(
-          "UPDATE fin_transactions SET transfer_group = NULL, kind = CASE WHEN amount < 0 THEN 'depense' ELSE 'recette' END WHERE transfer_group = ?",
-        ).run(g).changes;
-      }
-    }
+    for (const { g } of groups) ungrouped += ungroupIfOrphan(g);
     database.prepare("UPDATE fin_imports SET status = 'cancelled', inserted = 0, finished_at = datetime('now') WHERE id = ?").run(id);
     return { deleted: info.changes, ungrouped };
   })();
@@ -199,6 +192,12 @@ export function unmergeTransfer(group: string): number {
   return database.prepare(
     "UPDATE fin_transactions SET transfer_group = NULL, kind = CASE WHEN amount < 0 THEN 'depense' ELSE 'recette' END WHERE transfer_group = ?",
   ).run(group).changes;
+}
+
+/** A transfer left with fewer than two legs is none: its survivor goes back to an ordinary operation. */
+export function ungroupIfOrphan(group: string): number {
+  const left = database.prepare('SELECT COUNT(*) AS n FROM fin_transactions WHERE transfer_group = ?').get(group) as { n: number };
+  return left.n < 2 ? unmergeTransfer(group) : 0;
 }
 
 /** Validated transfers, most recent first, for review and undo. */

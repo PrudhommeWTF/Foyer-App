@@ -141,6 +141,27 @@ describe('filtres des opérations', () => {
     assert.ok(t.transferGroup);
     assert.equal(repo.monthSummary('2026-10', '2026-10-17').expense, 0);
   });
+
+  it('un virement amputé d’un côté redevient une opération ordinaire', () => {
+    const debit = tx('2026-10-12', -30000);
+    const credit = tx('2026-10-12', 30000, { accountId: livret });
+    imports.mergeTransfer(debit, credit);
+    repo.deleteTransaction(credit);
+    const left = repo.getTransaction(debit)!;
+    assert.equal(left.kind, 'depense');
+    assert.equal(left.transferGroup, null);
+
+    const d2 = tx('2026-10-13', -5000);
+    const c2 = tx('2026-10-13', 5000, { accountId: livret });
+    imports.mergeTransfer(d2, c2);
+    repo.updateTransaction(d2, {
+      accountId: joint, date: '2026-10-13', amount: -6000, kind: 'virement', label: 'Op',
+      categoryId: null, contractId: null, notes: '', cleared: false,
+    });
+    assert.equal(repo.getTransaction(d2)!.transferGroup, null);
+    assert.equal(repo.getTransaction(c2)!.kind, 'recette');
+    assert.equal(repo.getTransaction(c2)!.transferGroup, null);
+  });
 });
 
 describe('moyennes par catégorie', () => {
