@@ -283,3 +283,10 @@ test('le rapport dit exactement ce qui a été fait', () => {
   );
   assert.equal(pasteSummary(plan([], []), dowLabel), 'Rien à coller');
 });
+
+test('un collage rejoué sur un document qui le contient déjà (réponse perdue, puis 409) ne double rien', () => {
+  const lundi = [slot({ id: 'a', dow: 1, label: 'Car' })];
+  const p = plan(lundi, lundi);
+  const une = apply(lundi, p);
+  assert.deepEqual(apply(une, p), une);
+});
