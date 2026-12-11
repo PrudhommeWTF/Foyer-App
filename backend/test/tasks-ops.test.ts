@@ -5,6 +5,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { TaskItem, TaskOp, applyOps, reconcile } from '../src/tasks/ops';
+import { nextOccurrence } from '../src/tasks/recurrence';
 
 const ctx = (opts: { applied?: string[]; lists?: string[]; members?: string[]; shopLists?: string[]; kinds?: Record<string, string> } = {}) => {
   const lists = new Set(opts.lists ?? ['l1', 'l2']);
@@ -636,4 +637,26 @@ test('entretien : l’équipement rattaché est un identifiant entier, retiré p
   assert.equal(r.items[0].maintenance?.equipmentId, 12);
   assert.equal(applyOps(r.items, [op({ op: 'edit', id: 'g1', maintenance: { equipmentId: 'chaudière' } })], entCtx()).skipped.length, 1);
   assert.equal(applyOps(r.items, [op({ op: 'edit', id: 'g1', maintenance: { equipmentId: null } })], entCtx()).items[0].maintenance?.equipmentId, undefined);
+});
+
+// ---- une série du 31 ne glisse pas au 28 ----------------------------------
+
+test('une série mensuelle du 31 revient le 31 après février, une annuelle du 29 février revient au 29', () => {
+  // Coche, puis échéance suivante calculée comme le fait le client, renvoyée dans `done`.
+  const serie = (due: string, freq: 'monthly' | 'yearly', n: number): string[] => {
+    let items = applyOps([], [op({ op: 'add', id: 's', listId: 'l1', text: 'Relever le compteur', due, rec: { freq, every: 1, base: 'due' } })], ctx()).items;
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = items[0];
+      items = applyOps(items, [op({ op: 'done', id: 's', occ: t.due, next: nextOccurrence(t.rec!, t.due!, t.due!) })], ctx()).items;
+      out.push(items[0].due!);
+    }
+    return out;
+  };
+  assert.deepEqual(serie('2026-01-31', 'monthly', 3), ['2026-02-28', '2026-03-31', '2026-04-30']);
+  assert.deepEqual(serie('2024-02-29', 'yearly', 4), ['2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29']);
+  // Reporter l'échéance au 15 déplace la série : le jour retenu suit la date choisie.
+  const r = applyOps(applyOps([], [op({ op: 'add', id: 's', listId: 'l1', text: 'x', due: '2026-01-31', rec: { freq: 'monthly', every: 1, base: 'due' } })], ctx()).items,
+    [op({ op: 'edit', id: 's', due: '2026-02-15' })], ctx()).items;
+  assert.equal(nextOccurrence(r[0].rec!, r[0].due!, r[0].due!), '2026-03-15');
 });
