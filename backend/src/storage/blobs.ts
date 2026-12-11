@@ -117,7 +117,15 @@ export function relPathFor(sha256: string, ext: string): string {
   return path.join(sha256.slice(0, 2), sha256 + ext);
 }
 
-export const absolute = (rel: string): string => path.join(root(), rel);
+/** Refuses any path that leaves the store: rel_path comes from tables a restore fills. */
+export function absolute(rel: string): string {
+  const abs = path.join(root(), rel);
+  const inside = path.relative(root(), abs);
+  if (!inside || inside === '..' || inside.startsWith('..' + path.sep) || path.isAbsolute(inside)) {
+    throw new Error(`Magasin de fichiers : chemin hors du répertoire refusé (${rel}).`);
+  }
+  return abs;
+}
 
 export interface WriteResult { sha256: string; relPath: string; deduplicated: boolean; }
 
@@ -188,7 +196,9 @@ export function sweepOrphans(): SweepReport {
   for (const h of holders) {
     for (const { relPath, name } of h.referencedPaths()) {
       known.add(relPath);
-      if (!fs.existsSync(absolute(relPath))) danglingPaths.push({ holder: h.label, relPath, name });
+      let present = false;
+      try { present = fs.existsSync(absolute(relPath)); } catch { /* outside the store: reported, never followed */ }
+      if (!present) danglingPaths.push({ holder: h.label, relPath, name });
     }
   }
   return { danglingPaths, orphanFiles: walk(root()).filter((rel) => !known.has(rel)) };

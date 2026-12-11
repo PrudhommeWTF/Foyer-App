@@ -11,7 +11,7 @@
 import type { Database } from 'better-sqlite3';
 import { EQP_SCHEMA_VERSION } from './schema';
 import * as files from '../storage/files';
-import { blobPath, relPathFor, releaseBlob } from '../storage/blobs';
+import { INLINE_MIMES, blobPath, relPathFor, releaseBlob } from '../storage/blobs';
 import { log } from '../log';
 
 let database: Database;
@@ -118,7 +118,7 @@ export function restoreModule(backup: unknown): RestoreReport {
       const ext = typeof f.ext === 'string' && /^(\.[a-z0-9]{1,5})?$/i.test(f.ext) ? f.ext : '';
       const rel = relPathFor(f.sha256, ext);
       if (!blobPath(rel)) missingFiles.push(String(f.name || f.sha256));
-      const info = ins.run(String(f.name || 'fichier').slice(0, 200), String(f.mime || 'application/octet-stream'), Number(f.size) || 0, f.sha256, rel);
+      const info = ins.run(String(f.name || 'fichier').slice(0, 200), INLINE_MIMES.includes(f.mime) ? f.mime : 'application/octet-stream', Number(f.size) || 0, f.sha256, rel);
       fileIds.set(f.id, Number(info.lastInsertRowid));
     }
 
