@@ -22,6 +22,13 @@ let recu: { host?: string; url?: string } = {};
 before(async () => {
   serveur = http.createServer((req, res) => {
     recu = { host: req.headers.host, url: req.url };
+    if (req.url === '/goutte-a-goutte') {
+      // One byte every 50 ms, never idle long enough for an inactivity timeout.
+      res.writeHead(200, { 'content-type': 'text/html' });
+      const t = setInterval(() => res.write('.'), 50);
+      res.on('close', () => clearInterval(t));
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end('<html><body>page servie</body></html>');
   });
@@ -51,6 +58,15 @@ describe('la connexion s’ouvre sur l’adresse donnée, pas sur le nom', () =>
     // Une adresse où personne n'écoute : la requête échoue, ce qui prouve que
     // c'est bien l'adresse, et non le nom, qui décide.
     await assert.rejects(() => requetePinned(url, '127.0.0.2', 'text/html'));
+  });
+});
+
+describe('la durée est bornée de bout en bout', () => {
+  it('coupe un site qui répond goutte à goutte, corps compris', async () => {
+    const debut = Date.now();
+    const res = await requetePinned(new URL(`http://exemple.invalid:${port}/goutte-a-goutte`), '127.0.0.1', 'text/html', 300);
+    await assert.rejects(new Promise((resolve, reject) => { res.on('end', resolve); res.on('error', reject); res.resume(); }));
+    assert.ok(Date.now() - debut < 2000, 'la lecture du corps ne prolonge pas le délai');
   });
 });
 
