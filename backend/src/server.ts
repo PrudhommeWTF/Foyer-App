@@ -342,6 +342,11 @@ api.put('/state', auth, ...tokenGate, requireMember, jsonDoc, (req: AuthedReques
         res.status(403).json({ error: 'Seul un administrateur peut modifier les droits d’administration' });
         return;
       }
+      // The child flag gates Finances, Employé and every adult-only route.
+      if (!!before.enfant !== !!m.enfant) {
+        res.status(403).json({ error: 'Seul un administrateur peut changer le statut enfant d’un membre' });
+        return;
+      }
       // A non-admin may only alter their own member entry.
       if (m.id !== me?.id && JSON.stringify(before) !== JSON.stringify(m)) {
         res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil de membre' });

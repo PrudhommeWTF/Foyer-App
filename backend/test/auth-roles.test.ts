@@ -110,3 +110,14 @@ describe('le journal des notifications d’un enfant', () => {
     assert.deepEqual(await titres(ctx.jetons.membre), ['Déclaration CESU', 'Pour Lena'], 'un adulte garde le journal du foyer');
   });
 });
+
+describe('un compte enfant ne se déclare pas adulte', () => {
+  it('PUT /state qui retire son propre drapeau enfant → 403', async () => {
+    const st = (await appel(ctx.base, 'GET', '/state', undefined, ctx.jetons.enfant)).json;
+    const members = (st.state.members as { name: string; enfant?: boolean }[])
+      .map((m) => (m.name === 'Lena' ? { ...m, enfant: false } : m));
+    const r = await appel(ctx.base, 'PUT', '/state', { version: st.version, state: { ...st.state, members } }, ctx.jetons.enfant);
+    assert.equal(r.status, 403);
+    assert.equal((await appel(ctx.base, 'GET', '/finances/accounts', undefined, ctx.jetons.enfant)).status, 403);
+  });
+});

@@ -311,7 +311,7 @@ export function contractCosts(today = new Date().toISOString().slice(0, 10)): Ma
   const rows = database.prepare(`
     SELECT contract_id AS contractId, COUNT(*) AS count, COALESCE(SUM(-amount), 0) AS total
     FROM fin_transactions
-    WHERE contract_id IS NOT NULL AND date >= ? AND date <= ? AND amount < 0
+    WHERE contract_id IS NOT NULL AND date > ? AND date <= ? AND amount < 0
     GROUP BY contract_id
   `).all(from, today) as { contractId: number; count: number; total: number }[];
 

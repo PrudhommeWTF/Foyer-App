@@ -32,10 +32,15 @@ export interface StateConflict {
  * Une version absente est acceptée : c'est un onglet chargé avant la mise à
  * jour, qui ignore ce mécanisme. Le refuser le bloquerait sans qu'il sache
  * pourquoi, jusqu'à ce que quelqu'un pense à recharger la page.
+ *
+ * Une version en avance est refusée : elle n'arrive qu'après la restauration
+ * d'une sauvegarde, et l'accepter laisserait un téléphone resté ouvert réécrire
+ * le document d'avant la restauration. Le refus lui renvoie le document
+ * restauré, sur lequel il rejoue ce qu'il n'avait pas encore envoyé.
  */
 export function isUpToDate(clientVersion: unknown, currentVersion: number): boolean {
   if (typeof clientVersion !== 'number' || !Number.isFinite(clientVersion)) return true;
-  return clientVersion >= currentVersion;
+  return clientVersion === currentVersion;
 }
 
 /** Le corps du refus : ce que le serveur détient, pour permettre le rejeu. */
