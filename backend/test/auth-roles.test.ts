@@ -95,3 +95,14 @@ describe('ce qui ne doit sortir que pour un administrateur', () => {
     assert.equal((await appel(ctx.base, 'GET', '/finances/export.json', undefined, ctx.jetons.admin)).status, 200);
   });
 });
+
+describe('un compte enfant ne se déclare pas adulte', () => {
+  it('PUT /state qui retire son propre drapeau enfant → 403', async () => {
+    const st = (await appel(ctx.base, 'GET', '/state', undefined, ctx.jetons.enfant)).json;
+    const members = (st.state.members as { name: string; enfant?: boolean }[])
+      .map((m) => (m.name === 'Lena' ? { ...m, enfant: false } : m));
+    const r = await appel(ctx.base, 'PUT', '/state', { version: st.version, state: { ...st.state, members } }, ctx.jetons.enfant);
+    assert.equal(r.status, 403);
+    assert.equal((await appel(ctx.base, 'GET', '/finances/accounts', undefined, ctx.jetons.enfant)).status, 403);
+  });
+});
