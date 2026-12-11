@@ -216,8 +216,8 @@ export function isPushEndpointAllowed(endpoint: string): boolean {
 export interface SentRow { key: string; memberId: string; kind: string; taskId: string | null; title: string; status: SendStatus; error: string | null; sentAt: string; }
 
 /** Les derniers envois, tous membres confondus : c'est l'écran d'état. */
-export function recentSends(limit = 30): SentRow[] {
-  return (database.prepare('SELECT * FROM hh_notif_sent ORDER BY sent_at DESC, rowid DESC LIMIT ?').all(limit) as Record<string, unknown>[]).map((r) => ({
+export function recentSends(limit = 30, memberId: string | null = null): SentRow[] {
+  return (database.prepare('SELECT * FROM hh_notif_sent WHERE ? IS NULL OR member_id = ? ORDER BY sent_at DESC, rowid DESC LIMIT ?').all(memberId, memberId, limit) as Record<string, unknown>[]).map((r) => ({
     key: r['key'] as string, memberId: r['member_id'] as string, kind: r['kind'] as string, taskId: (r['task_id'] as string) || null,
     title: r['title'] as string, status: r['status'] as SendStatus, error: (r['error'] as string) || null, sentAt: r['sent_at'] as string,
   }));

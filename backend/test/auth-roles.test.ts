@@ -95,3 +95,18 @@ describe('ce qui ne doit sortir que pour un administrateur', () => {
     assert.equal((await appel(ctx.base, 'GET', '/finances/export.json', undefined, ctx.jetons.admin)).status, 200);
   });
 });
+
+describe('le journal des notifications d’un enfant', () => {
+  it('GET /push/status ne lui rend que ses propres envois', async () => {
+    const { db } = await import('../src/db');
+    (await import('../src/notify/push')).initPush(db);
+    const membres = (await appel(ctx.base, 'GET', '/state', undefined, ctx.jetons.admin)).json.state.members as { id: string; name: string }[];
+    const id = (nom: string) => membres.find((m) => m.name === nom)!.id;
+    const ins = db.prepare("INSERT INTO hh_notif_sent (key, member_id, kind, title, status) VALUES (?, ?, 'test', ?, 'sent')");
+    ins.run('k1', id('Lena'), 'Pour Lena');
+    ins.run('k2', id('Camille'), 'Déclaration CESU');
+    const titres = async (jeton: string) => ((await appel(ctx.base, 'GET', '/push/status', undefined, jeton)).json.sends as { title: string }[]).map((s) => s.title).sort();
+    assert.deepEqual(await titres(ctx.jetons.enfant), ['Pour Lena']);
+    assert.deepEqual(await titres(ctx.jetons.membre), ['Déclaration CESU', 'Pour Lena'], 'un adulte garde le journal du foyer');
+  });
+});
