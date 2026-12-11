@@ -440,7 +440,7 @@ api.get('/live', auth, ...tokenGate, requireMember, (req: Request, res: Response
 // Un module désactivé ferme ses accès : ses endpoints répondent 403, comme un
 // enfant sur un module adulte. Le masquage dans l'interface n'est pas la barrière,
 // c'en est le reflet ; la barrière est ici, côté serveur.
-const requireModule = (flag: 'modFinances' | 'modEmploye' | 'modEcole' | 'modEntretien' | 'modEquipements' | 'modRevisions' | 'modAtelier' | 'modEpopee') => (_req: Request, res: Response, next: NextFunction): void => {
+const requireModule = (flag: 'modRepas' | 'modFinances' | 'modEmploye' | 'modEcole' | 'modEntretien' | 'modEquipements' | 'modRevisions' | 'modAtelier' | 'modEpopee') => (_req: Request, res: Response, next: NextFunction): void => {
   if (effectiveSetting(flag) === false) { res.status(403).json({ error: 'Ce module est désactivé.' }); return; }
   next();
 };
@@ -603,7 +603,7 @@ api.use('/files', auth, ...tokenGate, requireMember, filesRouter(
 api.use('/shopping', auth, ...tokenGate, requireMember, shoppingRouter());
 
 // Tâches : même dispositif, même raison. Voir tasks/ops.ts.
-api.use('/tasks', auth, ...tokenGate, requireMember, tasksRouter());
+api.use('/tasks', auth, ...tokenGate, requireMember, tasksRouter(() => effectiveSetting('modEntretien') === false));
 
 // Lieux de vacances et affaires qui y restent : écrits par opérations, comme les
 // courses et les tâches, pour rester hors du chemin du PUT du document complet.
@@ -626,7 +626,7 @@ api.use('/push', auth, apiTokenLimiter, denyToken, requireMember, pushRouter((re
 
 // La seule sortie réseau du module Cuisine : l'import d'une recette depuis une
 // URL, déclenché par l'utilisateur, journalisé, coupable par FOYER_RECIPE_IMPORT.
-api.use('/recipes', auth, ...tokenGate, requireMember, recipesRouter(() => effectiveSetting('recipeImport') === true));
+api.use('/recipes', auth, ...tokenGate, requireMember, requireModule('modRepas'), recipesRouter(() => effectiveSetting('recipeImport') === true));
 
 // ---- Calendrier partagé (vacances scolaires, lien et flux ICS) : voir calendar/routes.ts ----
 // Fermé aux jetons : l'auth de ce routeur est interne (le flux ICS a son propre

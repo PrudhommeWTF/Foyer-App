@@ -59,6 +59,19 @@ describe('Modules activables', () => {
     await set({ modFidelite: true });
   });
 
+  it('Entretien et Repas éteints : ni coche de geste par /tasks/ops, ni import de recette', async () => {
+    const add = await appel(ctx.base, 'POST', '/tasks/ops', { ops: [{ opId: 'mv-add', op: 'add', id: 'mv-g', listId: 'entretien', text: 'Filtre', rec: { freq: 'weekly', every: 4, base: 'done' } }] }, A());
+    assert.deepEqual(add.json.applied, ['mv-add'], JSON.stringify(add.json));
+    await set({ modEntretien: false, modRepas: false });
+    const done = await appel(ctx.base, 'POST', '/tasks/ops', { ops: [{ opId: 'mv-done', op: 'done', id: 'mv-g', occ: '' }] }, A());
+    assert.deepEqual(done.json.applied, [], 'la coche est écartée');
+    assert.match(done.json.skipped[0].reason, /Entretien est désactivé/);
+    assert.equal((await appel(ctx.base, 'POST', '/recipes/import', { url: 'https://exemple.test/r' }, A())).status, 403);
+    await set({ modEntretien: true, modRepas: true });
+    const again = await appel(ctx.base, 'POST', '/tasks/ops', { ops: [{ opId: 'mv-done2', op: 'done', id: 'mv-g', occ: '' }] }, A());
+    assert.deepEqual(again.json.applied, ['mv-done2'], 'réactivé, la coche passe');
+  });
+
   it('remettre un module à zéro exige un administrateur et une confirmation, puis efface', async () => {
     // Un employé avec une présence, pour avoir quelque chose à effacer.
     const e = (await appel(ctx.base, 'POST', '/employes/employees', { name: 'À effacer', role: 'menage', euros: 12 }, A())).json.employee;

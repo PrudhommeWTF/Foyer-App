@@ -7,9 +7,9 @@ import { Router } from 'express';
 import { applyTaskOps } from './repo';
 import { opsRouter } from '../ops-router';
 
-export function tasksRouter(): Router {
+export function tasksRouter(entretienOff: () => boolean): Router {
   return opsRouter({
-    apply: applyTaskOps,
+    apply: (ops) => applyTaskOps(ops, { entretienOff: entretienOff() }),
     label: 'Tâches',
     errorMsg: 'Erreur sur les tâches : ',
     maxBody: '512kb',
