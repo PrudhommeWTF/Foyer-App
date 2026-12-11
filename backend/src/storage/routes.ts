@@ -40,7 +40,7 @@ const ACCEPTS: Record<AcceptedKind, { ok: (t: DetectedType | null) => boolean; r
 /** La limite que le foyer s'est fixée, en octets. */
 export type UploadLimit = () => number;
 
-/** L'identifiant de fichier de l'URL, ou null (400 ou 404 déjà répondu) : même garde pour GET et DELETE. */
+/** L'identifiant de fichier de l'URL, ou null (400 ou 404 déjà répondu) : garde de GET. */
 function fileId(req: Request, res: Response): number | null {
   const id = parseInt(String(req.params['id'] ?? ''), 10);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: 'Identifiant de fichier invalide.' }); return null; }
@@ -116,15 +116,6 @@ export function filesRouter(maxBytes: UploadLimit): Router {
     res.setHeader('Content-Disposition', contentDisposition(mode, file.name, 'fichier'));
     // sendFile diffuse : une photo de 8 Mo ne devient jamais un tampon de 8 Mo ici.
     res.sendFile(file.path);
-  });
-
-  // Suppression immédiate, et pas seulement au ménage du démarrage : une photo
-  // retirée du carnet n'a pas à rester sur le disque jusqu'au prochain
-  // redémarrage.
-  r.delete('/:id', (req: Request, res: Response) => {
-    const id = fileId(req, res); if (id === null) return;
-    if (!files.remove(id)) { res.status(404).json({ error: 'Fichier introuvable.' }); return; }
-    res.status(204).end();
   });
 
   // Un fichier trop lourd ressortait en page HTML d'Express, sans dire la limite.
