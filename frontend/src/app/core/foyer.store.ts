@@ -284,6 +284,8 @@ export class FoyerStore {
   // ---- synchronisation des courses et des tâches --------------------------
   /** Version du document connue du sondage ; sert au sondage différentiel. */
   private liveVersion = 0;
+  /** Version rendue par le dernier lot d'opérations : un sondage parti avant lui et revenu après est plus vieux que ce qu'il a adopté. */
+  private lotVersion = 0;
   /** Opérations en attente d'acquittement, persistées (voir SHOP_QUEUE_KEY, TASK_QUEUE_KEY). */
   /** Le membre dont les files sont chargées : le dernier connu de l'appareil, puis celui de la session. */
   private queueOwner = readOwner(keyStore());
@@ -1052,6 +1054,7 @@ export class FoyerStore {
       // opération définitivement refusée qu'on rejouerait tournerait sans fin.
       const settled = new Set([...res.applied, ...res.skipped.map((k) => k.opId)]);
       this.saveShopQueue(this.shopQueue().filter((o) => !settled.has(o.opId)));
+      this.lotVersion = res.version;
       this.adoptShop(res.items);
       if (res.skipped.length) {
         // Le dire : un article qui n'arrive jamais dans la liste sans explication
@@ -1176,6 +1179,7 @@ export class FoyerStore {
       this.syncOffline.set(false);
       const settled = new Set([...res.applied, ...res.skipped.map((k) => k.opId)]);
       this.savePlaceQueue(this.placeQueue().filter((o) => !settled.has(o.opId)));
+      this.lotVersion = res.version;
       this.adoptPlaces(res.places, res.items);
       if (res.skipped.length) this.toast(res.skipped.length === 1 ? res.skipped[0].reason : res.skipped.length + ' modifications refusées');
     } catch (e) {
@@ -1200,8 +1204,14 @@ export class FoyerStore {
   async pollLive(): Promise<void> {
     if (!this.authed()) return;
     try {
+      const lot = this.lotVersion;
       const snap = await this.api.live(this.liveVersion);
       this.syncOffline.set(false);
+      // Un lot a répondu pendant le sondage, sur une version plus récente :
+      // adopter l'instantané effacerait de l'écran ce que le lot vient d'y mettre.
+      // Comparé seulement dans ce cas, pour qu'une base restaurée (versions plus
+      // basses) soit encore suivie.
+      if (this.lotVersion !== lot && snap.version < this.lotVersion) return;
       this.liveVersion = snap.version;
       if (snap.unchanged) return;
       if (snap.shop) this.adoptShop(snap.shop);
@@ -1228,8 +1238,13 @@ export class FoyerStore {
   async refreshDocument(): Promise<void> {
     if (!this.authed() || this.saving) return;
     try {
+      const avant = this.docVersion;
       const { state, version } = await this.api.getState();
-      if (version !== this.docVersion && !this.saving) this.applyConflict(version, state);
+      // Un enregistrement a abouti pendant la lecture : la réponse peut le
+      // précéder, et l'adopter ramènerait l'écran en arrière. Le prochain
+      // sondage relira s'il le faut.
+      if (this.docVersion !== avant || this.saving) return;
+      if (version !== avant) this.applyConflict(version, state);
     } catch { /* hors ligne : on garde ce qu'on a */ }
   }
 
@@ -1975,6 +1990,7 @@ export class FoyerStore {
       this.syncOffline.set(false);
       const settled = new Set([...res.applied, ...res.skipped.map((k) => k.opId)]);
       this.saveTaskQueue(this.taskQueue().filter((o) => !settled.has(o.opId)));
+      this.lotVersion = res.version;
       this.adoptTasks(res.items);
       if (res.skipped.length) {
         // Le dire : une coche refusée sans explication est exactement ce qui
